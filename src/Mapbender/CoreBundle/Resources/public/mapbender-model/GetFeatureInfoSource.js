@@ -94,8 +94,11 @@
 
         _isFeatureInfoResponseDataValid(data, mimetype) {
             switch (mimetype.toLowerCase()) {
-                case 'text/html':
-                    return !!("" + data).match(/<[/][a-z]+>/gi);
+                case 'text/html': {
+                    const body = new DOMParser().parseFromString(data, 'text/html').body;
+                    return Array.from(body.children).some(element => element.tagName !== 'BR')
+                        || body.textContent.trim().length > 0;
+                }
                 case 'text/plain':
                     return !!("" + data).match(/[^\s]/g);
                 default:

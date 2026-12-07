@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>FeatureInfo response tests</title>
+</head>
+<body>
+<pre id="results">Running tests...</pre>
+<script>
+    window.Mapbender = {
+        Source: class {},
+        error: message => console.error(message),
+    };
+</script>
+<script src="../Resources/public/mapbender-model/GetFeatureInfoSource.js"></script>
+<script>
+    (async function () {
+        const source = new Mapbender.GetFeatureInfoSource();
+        source.getPointFeatureInfoUrl = () => 'https://example.invalid';
+        source.useProxyForFeatureInfo = () => false;
+        source._formatFeatureInfoResponse = data => data;
+
+        const cases = [
+            ['empty response', '', 'text/html', false, false],
+            ['whitespace response', '  \n ', 'text/html', false, false],
+            ['empty HTML document', '<html><body></body></html>', 'text/html', true, false],
+            ['head and empty body', '<html><head><title>Info</title></head><body> &nbsp; <!-- empty --> </body></html>', 'text/html', true, false],
+            ['line break', '<br/>', 'text/html', true, false],
+            ['closing line break', '</br>', 'text/html', true, false],
+            ['multiple line breaks', '<html><body><br> <br></body></html>', 'text/html', true, false],
+            ['HTML text', '<html><body><p>Feature</p></body></html>', 'text/html', true, true],
+            ['heading fragment', '<h1>Feature</h1>', 'text/html', true, true],
+            ['image fragment', '<img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==">', 'text/html', true, true],
+            ['table element', '<html><body><table></table></body></html>', 'text/html', true, true],
+            ['plain HTML text', 'Feature', 'text/html; charset=UTF-8', true, true],
+            ['line break with text', '<br>Feature', 'text/html', true, true],
+            ['validation disabled', '<html><body></body></html>', 'text/html', false, true],
+            ['plain text format', 'Feature', 'text/plain', true, true],
+            ['JSON format', '{}', 'application/json', true, true],
+        ];
+
+        const originalFetch = window.fetch;
+        const failures = [];
+        try {
+            for (const [name, body, mimetype, onlyValid, expected] of cases) {
+                window.fetch = () => Promise.resolve(new Response(body, {
+                    headers: {'Content-Type': mimetype},
+                }));
+                try {
+                    const [, response] = source.loadFeatureInfo(null, 0, 0, {onlyValid});
+                    const result = await response;
+                    if (result !== (expected ? body.trim() : undefined)) {
+                        failures.push(`${name}: unexpected result ${JSON.stringify(result)}`);
+                    }
+                } catch (error) {
+                    failures.push(`${name}: ${error}`);
+                }
+            }
+        } finally {
+            window.fetch = originalFetch;
+        }
+
+        const results = document.getElementById('results');
+        results.dataset.status = failures.length ? 'failed' : 'passed';
+        results.textContent = failures.length
+            ? `${failures.length} of ${cases.length} tests failed:\n${failures.join('\n')}`
+            : `All ${cases.length} tests passed.`;
+    })();
+</script>
+</body>
+</html>
